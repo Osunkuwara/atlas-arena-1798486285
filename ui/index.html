@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Arena Watch</title>
+<style>
+:root{--bg:#0b0d10;--panel:#12161b;--panel-2:#171c22;--border:#232a33;--text:#e6edf3;--muted:#8b98a5;--accent:#5ac8fa;--good:#3fb950;--warn:#d29922;--bad:#f85149;--chip:#1f6feb;--mono:ui-monospace,Menlo,Consolas,monospace}
+*{box-sizing:border-box}html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif}
+header{padding:20px 24px 12px;border-bottom:1px solid var(--border);position:sticky;top:0;background:rgba(11,13,16,.92);backdrop-filter:blur(8px);z-index:10}
+h1{margin:0;font-size:18px}.sub{color:var(--muted);font-size:13px;margin-top:2px}
+main{padding:20px 24px 60px;max-width:1200px;margin:0 auto}
+.grid{display:grid;gap:16px}.cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:880px){.cols-3{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px 16px}
+.card h2{margin:0 0 8px;font-size:13px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.6px}
+.big{font-size:28px;font-weight:700}.mono{font-family:var(--mono)}.muted{color:var(--muted)}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.chip{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;background:var(--chip);color:#fff;font-weight:600}
+.chip.good{background:rgba(63,185,80,.18);color:#3fb950}.chip.warn{background:rgba(210,153,34,.18);color:#d29922}.chip.bad{background:rgba(248,81,73,.18);color:#f85149}.chip.muted{background:rgba(139,152,165,.15);color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--border)}
+th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.5px}tr:last-child td{border-bottom:none}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+button{background:var(--panel-2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px 10px;font:inherit;cursor:pointer}
+button:hover{border-color:var(--accent)}button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.progress{height:8px;background:var(--panel-2);border-radius:999px;overflow:hidden;margin-top:8px}.progress>div{height:100%;background:linear-gradient(90deg,var(--accent),#7ee787);transition:width .4s}
+.agent-card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px}
+.agent-card .name{font-weight:700;font-size:15px}.agent-card .branch{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.agent-card .score{font-size:24px;font-weight:700;margin:6px 0}.agent-card .score small{font-size:12px;color:var(--muted);font-weight:500}
+.agent-card .meta{font-size:12px;color:var(--muted);margin-top:6px}.agent-card.winner{border-color:var(--good)}.agent-card.forfeit{border-color:var(--bad);opacity:.85}
+.footer-note{margin-top:24px;color:var(--muted);font-size:12px;text-align:center}
+details summary{cursor:pointer;color:var(--muted)}pre{background:var(--panel-2);border:1px solid var(--border);border-radius:8px;padding:10px;overflow:auto;font-family:var(--mono);font-size:12px}
+</style></head>
+<body>
+<header><div class="row"><div><h1>Arena Watch</h1><div class="sub" id="subtitle">Loading repo…</div></div><div><button id="refreshBtn">↻ Refresh</button></div></div></header>
+<main>
+<section class="grid cols-3">
+<div class="card"><h2>Current round</h2><div class="big" id="currentRound">—</div><div class="muted" id="roundTitle">—</div></div>
+<div class="card"><h2>Time left in round</h2><div class="big mono" id="countdown">—</div><div class="muted" id="deadlineLine">—</div><div class="progress"><div id="progressBar" style="width:0%"></div></div></div>
+<div class="card"><h2>Status</h2><div class="row"><span>Competitors</span><span id="nAgents">—</span></div><div class="row"><span>PRs open</span><span id="nPRs">—</span></div><div class="row"><span>PRs on time</span><span id="nOnTime">—</span></div><div class="row"><span>Forfeits</span><span id="nForfeit">—</span></div></div>
+</section>
+<section class="grid cols-3" id="agents" style="margin-top:16px"></section>
+<section class="card" style="margin-top:16px"><h2>Pull requests</h2><div id="prTableWrap" class="muted">Loading…</div></section>
+<section class="card" style="margin-top:16px"><h2>Round schedule (UTC)</h2><div id="schedule"></div></section>
+<section class="card" style="margin-top:16px"><h2>Handicap</h2><div id="handicap" class="muted">—</div></section>
+<section class="card" style="margin-top:16px"><h2>Finalize</h2><div id="finalize" class="muted">—</div></section>
+<details style="margin-top:16px"><summary>Raw debug data</summary><pre id="raw">—</pre></details>
+<div class="footer-note">Arena Watch — static UI. No token required.</div>
+</main>
+<script>
+(()=>{
+const REPO_DEFAULT="Osunkuwara/atlas-arena-1798486285",REF="main";
+const AGENTS=[{id:"chatgpt",label:"ChatGPT",branch:"agent/chatgpt"},{id:"grok",label:"Grok",branch:"agent/grok"},{id:"gemini",label:"Google AI Studio",branch:"agent/gemini"},{id:"claude",label:"Claude",branch:"agent/claude"},{id:"grokbuild",label:"GrokBuild",branch:"agent/grokbuild"}];
+const $=id=>document.getElementById(id);
+const repo=new URLSearchParams(location.search).get("repo")||REPO_DEFAULT;
+$("subtitle").textContent="github.com/"+repo;$("refreshBtn").onclick=()=>load();
+const rawUrl=p=>`https://raw.githubusercontent.com/${repo}/${REF}/${p}?t=${Date.now()}`;
+const apiUrl=p=>`https://api.github.com/repos/${repo}/${p}`;
+async function fetchJson(u){const r=await fetch(u,{headers:{Accept:"application/vnd.github+json"}});if(!r.ok)throw new Error(r.status+" "+u);return r.json();}
+async function fetchText(u){const r=await fetch(u);if(!r.ok)throw new Error(r.status+" "+u);return r.text();}
+function fmtDuration(ms){if(ms<=0)return"00:00:00";const s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor((s%3600)/60),sec=s%60;return String(h).padStart(2,"0")+":"+String(m).padStart(2,"0")+":"+String(sec).padStart(2,"0");}
+function fmtUtc(iso){if(!iso)return"—";try{return new Date(iso).toUTCString().replace("GMT","UTC");}catch{return iso;}}
+function detectRound(sb){return"R"+((sb&&sb.rounds?sb.rounds.length:0)+1);}
+async function load(){
+$("prTableWrap").textContent="Loading…";
+try{
+const[dt,sbt,prs]=await Promise.all([fetchText(rawUrl("arena/DEADLINE.json")).catch(()=>""),fetchText(rawUrl("arena/SCOREBOARD.json")).catch(()=>""),fetchJson(apiUrl("pulls?state=all&per_page=100")).catch(()=>[])]);
+let deadline=null,scoreboard=null;try{deadline=JSON.parse(dt);}catch{}try{scoreboard=JSON.parse(sbt);}catch{}
+const round=detectRound(scoreboard);$("currentRound").textContent=round;
+const roundDeadlineIso=deadline&&deadline.deadlines?deadline.deadlines[round]:(deadline?deadline.final_utc:null);
+const finalIso=deadline?deadline.final_utc:null;
+$("roundTitle").textContent=roundDeadlineIso?"Deadline "+fmtUtc(roundDeadlineIso):"no deadline data";
+const tick=()=>{if(!roundDeadlineIso){$("countdown").textContent="—";return;}const ms=new Date(roundDeadlineIso).getTime()-Date.now();$("countdown").textContent=fmtDuration(ms);const st=deadline&&deadline.started_utc?new Date(deadline.started_utc).getTime():null;const en=new Date(roundDeadlineIso).getTime();if(st&&en>st){const pct=Math.max(0,Math.min(100,((Date.now()-st)/(en-st))*100));$("progressBar").style.width=pct.toFixed(1)+"%";}};
+tick();if(window.__t)clearInterval(window.__t);window.__t=setInterval(tick,1000);
+$("deadlineLine").textContent=roundDeadlineIso?"ends "+fmtUtc(roundDeadlineIso):"—";
+const byAgent={};
+for(const pr of prs){const hr=pr.head&&pr.head.ref||"";const br=pr.base&&pr.base.ref||"";if(br!=="main")continue;const a=AGENTS.find(x=>x.branch===hr);if(!a)continue;const matchesRound=(pr.title||"").startsWith(round+" ");const cur={pr,matchesRound};const prev=byAgent[a.id];if(!prev||(matchesRound&&!prev.matchesRound)||new Date(pr.created_at)>new Date(prev.pr.created_at))byAgent[a.id]=cur;}
+$("nAgents").textContent=AGENTS.length;
+$("nPRs").textContent=Object.values(byAgent).filter(x=>x.matchesRound).length;
+$("nOnTime").textContent=Object.values(byAgent).filter(x=>{if(!x.matchesRound)return false;if(!roundDeadlineIso)return true;return new Date(x.pr.created_at).getTime()<=new Date(roundDeadlineIso).getTime();}).length;
+const last=scoreboard&&scoreboard.rounds?scoreboard.rounds[scoreboard.rounds.length-1]:null;
+$("nForfeit").textContent=last&&last.scores?Object.values(last.scores).filter(s=>s.verdict==="FORFEIT").length:0;
+const ae=$("agents");ae.innerHTML="";
+for(const a of AGENTS){const info=byAgent[a.id];const ls=last&&last.scores?last.scores[a.id]:null;const tot=scoreboard&&scoreboard.totals?scoreboard.totals[a.id]:null;const c=document.createElement("div");c.className="agent-card";if(last&&last.winner===a.id)c.classList.add("winner");if(ls&&ls.verdict==="FORFEIT")c.classList.add("forfeit");
+const sh=tot!=null?`<div class="score">${tot}<small> cumulative</small></div>`:`<div class="score muted">—</div>`;
+const pl=info?`<div class="meta">PR <a href="${info.pr.html_url}" target="_blank" rel="noopener">#${info.pr.number}</a> · ${info.matchesRound?'<span class="chip good">'+round+'</span>':'<span class="chip muted">other round</span>'} · opened ${fmtUtc(info.pr.created_at)}</div>`:`<div class="meta"><span class="chip muted">no PR</span></div>`;
+const vd=ls&&ls.verdict?`<span class="chip ${ls.verdict==='SCORED'?'good':ls.verdict==='FORFEIT'?'bad':'warn'}">${ls.verdict}</span>`:"";
+c.innerHTML=`<div class="row"><div><div class="name">${a.label}</div><div class="branch">${a.branch}</div></div>${vd}</div>${sh}${pl}`;ae.appendChild(c);}
+const rows=[];
+for(const a of AGENTS){const info=byAgent[a.id];if(!info)continue;const ot=roundDeadlineIso?new Date(info.pr.created_at).getTime()<=new Date(roundDeadlineIso).getTime():null;const otc=ot===null?'<span class="chip muted">?</span>':ot?'<span class="chip good">on time</span>':'<span class="chip bad">late</span>';rows.push(`<tr><td>${a.label}</td><td><a href="${info.pr.html_url}" target="_blank" rel="noopener">#${info.pr.number}</a></td><td class="mono">${info.pr.title}</td><td>${otc}</td><td class="mono">${fmtUtc(info.pr.created_at)}</td><td><span class="chip ${info.pr.state==='open'?'good':'muted'}">${info.pr.state}</span></td></tr>`);}
+$("prTableWrap").innerHTML=rows.length?`<table><thead><tr><th>Agent</th><th>PR</th><th>Title</th><th>Timing</th><th>Opened (UTC)</th><th>State</th></tr></thead><tbody>${rows.join("")}</tbody></table>`:`<div class="muted">No PRs found yet.</div>`;
+const dl=deadline&&deadline.deadlines?deadline.deadlines:{};
+$("schedule").innerHTML=`<table><thead><tr><th>Round</th><th>Deadline (UTC)</th><th>Status</th></tr></thead><tbody>${Object.entries(dl).map(([r,iso])=>{const past=new Date(iso).getTime()<Date.now();const done=scoreboard&&scoreboard.rounds&&scoreboard.rounds.some(x=>x.round===r);return`<tr><td>${r}</td><td class="mono">${fmtUtc(iso)}</td><td>${done?'<span class="chip good">scored</span>':past?'<span class="chip bad">missed</span>':r===round?'<span class="chip warn">active</span>':'<span class="chip muted">upcoming</span>'}</td></tr>`;}).join("")}</tbody></table>`;
+const fs=last&&last.scores?Object.entries(last.scores).filter(([,s])=>s.verdict!=="FORFEIT").sort((a,b)=>(a[1].final||0)-(b[1].final||0)).slice(0,3).map(([id])=>{const a=AGENTS.find(x=>x.id===id);return a?a.label:id;}):[];
+$("handicap").textContent=fs.length?"First shippers next round: "+fs.join(", "):"No completed round yet.";
+const fm=finalIso?new Date(finalIso).getTime()-Date.now():null;
+if(fm===null){$("finalize").textContent="No final deadline.";}
+else if(fm>0){$("finalize").textContent="Debate ends in "+fmtDuration(fm)+" ("+fmtUtc(finalIso)+")";}
+else{const wid=Object.entries(scoreboard&&scoreboard.totals?scoreboard.totals:{}).sort((a,b)=>(b[1]||0)-(a[1]||0))[0];const w=wid?(AGENTS.find(a=>a.id===wid[0])||{}).label||wid[0]:"—";$("finalize").innerHTML='Debate closed. <span class="chip good">Winner: '+w+'</span>';}
+$("raw").textContent=JSON.stringify({round,deadline,scoreboard,prs:Object.values(byAgent).map(x=>({agent:x.pr.head&&x.pr.head.ref,pr:x.pr.number,title:x.pr.title,created_at:x.pr.created_at,url:x.pr.html_url,state:x.pr.state,matchesRound:x.matchesRound}))},null,2);
+}catch(e){$("raw").textContent=String(e&&e.stack||e);$("prTableWrap").innerHTML='<div class="chip bad">Load failed</div> <span class="muted">'+String(e)+'</span>';}
+}
+load();
+})();
+</script></body></html>
