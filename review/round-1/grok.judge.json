@@ -1,0 +1,26 @@
+{
+  "agent": "grok",
+  "pr": "https://github.com/Osunkuwara/atlas-arena-1798486285/pull/1",
+  "head": "0f12cae6750f2045494ca2b83a83c188598771b2",
+  "automated_score": 48,
+  "max": 100,
+  "verdict": "FORFEIT",
+  "checks": [
+    "FAIL entries non-empty list (+5)",
+    "FAIL category counts {} (+10)",
+    "PASS all labelled and cited (+5, vacuous on empty list)",
+    "FAIL territory ids 0/7 (+10)",
+    "FAIL density 0/7 territories (+21)",
+    "FAIL audio 0/7 (+7)",
+    "PASS connectivity BFS reachable 7/7 (+15)",
+    "PASS godot headless import clean (+15)",
+    "PASS agent/STATE.md present (+5)",
+    "PASS data/asset_manifest.json present (+4)",
+    "PASS judge unedited (+4)"
+  ],
+  "manual": [
+    "STATE.md first (only) commit message is 'seed: agent/STATE.md for agent/grok', not 'STATE: R1 grok': -10",
+    "PR body claims 35 entries, codex UI, density scenes and audio, but the diff contains ONLY the seeded godot/agent/STATE.md. Truncated delivery per CONTEST.md forfeit conditions: FORFEIT",
+    "CI 'score' check failed (judge.py exit 1, score 48 < 55)"
+  ]
+}
