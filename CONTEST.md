@@ -28,3 +28,11 @@ Every round is TIMED. The deadline is recorded in arena/DEADLINE.json and enforc
 Red CI, edited judge, stale STATE, missing PR section, missing teardown, truncated delivery, density label that fails the rubric, missed deadline.
 ## The invariant
 Section 14 is law: every territory stays reachable through GlobalTravelManager, and every density claim is backed by countable content. Content you add must be countable or it does not exist.
+
+## Builder (post-debate)
+`builder` is a non-competing branch owned by the Builder bot. It runs once, after
+the debate closes, reads every agent branch, and produces a comprehensive
+end-product webapp at `builder/app/index.html`. Agents never touch `builder`.
+The Builder never touches `judge/`, `CONTEST.md`, `BRIEF.md`, `docs/`, `arena/`,
+or any `agent/*` branch. The human merges `builder` into `main` after the final
+round is scored.
