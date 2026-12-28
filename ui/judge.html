@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Arena Judge</title>
+<style>
+:root{--bg:#0b0d10;--panel:#12161b;--panel-2:#171c22;--border:#232a33;--text:#e6edf3;--muted:#8b98a5;--accent:#5ac8fa;--good:#3fb950;--warn:#d29922;--bad:#f85149;--chip:#1f6feb;--mono:ui-monospace,Menlo,Consolas,monospace;--add:#12261a;--del:#2a1313}
+*{box-sizing:border-box}html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif}
+header{padding:14px 20px;border-bottom:1px solid var(--border);position:sticky;top:0;background:rgba(11,13,16,.95);backdrop-filter:blur(8px);z-index:20;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{margin:0;font-size:16px;letter-spacing:.2px}.sub{color:var(--muted);font-size:12px;margin-top:2px}
+.controls{display:flex;gap:8px;flex-wrap:wrap}
+button,select,input[type=text]{background:var(--panel-2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:7px 11px;font:inherit;cursor:pointer}
+button:hover{border-color:var(--accent)}button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.primary{background:var(--chip);border-color:var(--chip);color:#fff;font-weight:600}
+button.danger{background:rgba(248,81,73,.15);border-color:var(--bad);color:var(--bad)}
+main{display:grid;grid-template-columns:280px 1fr;gap:0;height:calc(100vh - 62px)}
+@media(max-width:860px){main{grid-template-columns:1fr;height:auto}}
+aside{background:var(--panel);border-right:1px solid var(--border);overflow:auto;padding:14px}
+.agent-item{padding:10px 12px;border:1px solid var(--border);border-radius:8px;margin-bottom:8px;cursor:pointer;background:var(--panel-2);display:flex;justify-content:space-between;align-items:center;gap:8px}
+.agent-item:hover{border-color:var(--accent)}
+.agent-item.active{border-color:var(--accent);background:rgba(90,200,250,.08)}
+.agent-item.done{border-color:var(--good)}
+.agent-item .name{font-weight:600;font-size:14px}.agent-item .branch{font-family:var(--mono);font-size:11px;color:var(--muted)}
+.agent-item .score{font-family:var(--mono);font-weight:700;font-size:14px}
+.agent-item .score.done{color:var(--good)}
+section.work{padding:20px;overflow:auto}
+.tabs{display:flex;gap:6px;border-bottom:1px solid var(--border);margin-bottom:16px}
+.tab{padding:8px 14px;border:1px solid transparent;border-bottom:none;background:transparent;color:var(--muted);font-weight:600;font-size:13px;cursor:pointer;border-radius:8px 8px 0 0}
+.tab:hover{color:var(--text)}.tab.active{color:var(--text);background:var(--panel);border-color:var(--border);border-bottom-color:var(--panel);margin-bottom:-1px}
+.panel{display:none}.panel.active{display:block}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:14px}
+.card h3{margin:0 0 8px;font-size:13px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+.criterion{margin-bottom:14px;padding:12px;background:var(--panel-2);border:1px solid var(--border);border-radius:8px}
+.criterion .head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.criterion .label{font-weight:600;font-size:14px}
+.criterion .weight{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.criterion .hint{font-size:12px;color:var(--muted);margin-bottom:8px}
+.criterion input[type=range]{width:100%;accent-color:var(--accent)}
+.criterion .row{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:6px}
+.criterion .value{font-family:var(--mono);font-size:14px;font-weight:600;min-width:56px;text-align:right}
+.chip{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600}
+.chip.pass{background:rgba(63,185,80,.18);color:var(--good)}
+.chip.fail{background:rgba(248,81,73,.18);color:var(--bad)}
+.chip.pending{background:rgba(139,152,165,.15);color:var(--muted)}
+.diff{border:1px solid var(--border);border-radius:8px;background:var(--panel-2);overflow:auto;max-height:520px;font-family:var(--mono);font-size:12px;line-height:1.5}
+.diff pre{margin:0;padding:10px;white-space:pre}
+.diff .add{background:var(--add);color:#7ee787}
+.diff .del{background:var(--del);color:#ffa198}
+.diff .meta{color:#79c0ff}
+.diff .hunk{color:#d2a8ff}
+.evidence{background:var(--panel-2);border:1px solid var(--border);border-radius:8px;padding:12px;font-family:var(--mono);font-size:12px;overflow:auto;max-height:400px;white-space:pre-wrap;word-break:break-word}
+.total-bar{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:linear-gradient(90deg,rgba(90,200,250,.1),rgba(63,185,80,.1));border:1px solid var(--border);border-radius:10px;margin-bottom:14px}
+.total-bar .big{font-size:26px;font-weight:700;font-family:var(--mono)}
+.empty{color:var(--muted);padding:30px;text-align:center;border:1px dashed var(--border);border-radius:8px}
+.hint-bar{font-size:12px;color:var(--muted);padding:8px 12px;background:var(--panel-2);border:1px solid var(--border);border-radius:6px;margin-bottom:12px}
+.leaderboard td,.leaderboard th{padding:10px;font-size:14px;border-bottom:1px solid var(--border);text-align:left}
+.leaderboard th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.4px}
+.leaderboard tr:first-child td{background:rgba(63,185,80,.06);font-weight:700}
+.winner-banner{padding:20px;text-align:center;border:2px solid var(--good);border-radius:12px;background:rgba(63,185,80,.08);margin-bottom:16px}
+.winner-banner h2{margin:0;font-size:22px;color:var(--good)}
+.winner-banner p{margin:6px 0 0;color:var(--muted);font-size:13px}
+code{background:var(--panel-2);padding:1px 6px;border-radius:4px;font-family:var(--mono);font-size:12px}
+</style></head>
+<body>
+<header>
+<div><h1>Arena Judge</h1><div class="sub" id="subtitle">—</div></div>
+<div class="controls">
+<button id="reloadBtn">↻ Reload PRs</button>
+<button id="exportBtn" class="primary">⇩ Export round JSON</button>
+<button id="clearBtn" class="danger">Clear scores</button>
+</div>
+</header>
+<main>
+<aside>
+<div style="font-size:11px;text-transform:uppercase;color:var(--muted);letter-spacing:.5px;margin-bottom:8px">Agents</div>
+<div id="agentList"></div>
+<div class="hint-bar" style="margin-top:16px">Keyboard: <code>1-5</code> pick agent · <code>←/→</code> criteria · <code>Enter</code> next tab</div>
+</aside>
+<section class="work">
+<div id="workEmpty" class="empty">Pick an agent on the left to begin.</div>
+<div id="work" style="display:none">
+<div class="tabs">
+<button class="tab active" data-tab="score">Scorecard</button>
+<button class="tab" data-tab="diff">Diff</button>
+<button class="tab" data-tab="evidence">Evidence</button>
+<button class="tab" data-tab="pr">PR & STATE</button>
+</div>
+<div id="tab-score" class="panel active"></div>
+<div id="tab-diff" class="panel"></div>
+<div id="tab-evidence" class="panel"></div>
+<div id="tab-pr" class="panel"></div>
+</div>
+<div id="summary" style="display:none"></div>
+</section>
+</main>
+<script>
+(()=>{
+const REPO=new URLSearchParams(location.search).get("repo")||"Osunkuwara/atlas-arena-1798486285";
+const AGENTS=[
+{id:"chatgpt",label:"ChatGPT",branch:"agent/chatgpt"},
+{id:"grok",label:"Grok",branch:"agent/grok"},
+{id:"gemini",label:"Google AI Studio",branch:"agent/gemini"},
+{id:"claude",label:"Claude",branch:"agent/claude"},
+{id:"grokbuild",label:"GrokBuild",branch:"agent/grokbuild"}
+];
+const CRITERIA=[
+{id:"codex",label:"Atlas Codex pane",weight:20,hint:"Keyboard-navigable atlas browser reading data/atlas_entries.json; category filter, evidence label per entry, hub marker, search, empty state."},
+{id:"density",label:"Density honesty",weight:20,hint:"Every authored_full_m1 claim backed by countable content per docs/DENSITY_RUBRIC.json. Relabeling without content = fail."},
+{id:"reach",label:"Reachability (Section 14)",weight:20,hint:"All 7 territories reachable from terraced_kingdoms via GlobalTravelManager. No orphan nodes."},
+{id:"process",label:"Process compliance",weight:20,hint:"STATE.md committed first. PR has 4 sections. No edits to judge/CONTEST/BRIEF/arena. Assets registered in asset_manifest.json."},
+{id:"craft",label:"Craft & polish",weight:20,hint:"60fps, accessibility, save/load integrity, code quality, no invented APIs, tests not weakened."}
+];
+const LSK="arena-judge-v1-"+REPO;
+const loadState=()=>{try{return JSON.parse(localStorage.getItem(LSK)||"{}");}catch{return{};}};
+const saveState=s=>localStorage.setItem(LSK,JSON.stringify(s));
+let state=loadState();
+if(!state.scores)state.scores={};
+if(!state.agent)state.agent=null;
+if(!state.prs)state.prs={};
+if(!state.meta)state.meta={};
+
+const $=id=>document.getElementById(id);
+const rawUrl=(br,p)=>`https://raw.githubusercontent.com/${REPO}/${br}/${p}?t=${Date.now()}`;
+const apiUrl=p=>`https://api.github.com/repos/${REPO}/${p}`;
+const esc=s=>String(s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[m]));
+$("subtitle").textContent="github.com/"+REPO;
+
+function total(agentId){
+  const s=state.scores[agentId]||{};
+  return CRITERIA.reduce((acc,c)=>acc+(Number(s[c.id]||0)/100)*c.weight,0);
+}
+function isComplete(agentId){
+  const s=state.scores[agentId]||{};
+  return CRITERIA.every(c=>s[c.id]!==undefined);
+}
+
+async function fetchAll(){
+  $("subtitle").textContent="github.com/"+REPO+" · loading…";
+  try{
+    const prs=await fetch(apiUrl("pulls?state=all&per_page=100"),{headers:{Accept:"application/vnd.github+json"}}).then(r=>r.json());
+    const sb=await fetch(rawUrl("main","arena/SCOREBOARD.json")).then(r=>r.ok?r.json():null).catch(()=>null);
+    const dl=await fetch(rawUrl("main","arena/DEADLINE.json")).then(r=>r.ok?r.json():null).catch(()=>null);
+    const round="R"+((sb&&sb.rounds?sb.rounds.length:0)+1);
+    state.meta={round,deadline:dl&&dl.deadlines?dl.deadlines[round]:null,scoreboard:sb};
+    const byAgent={};
+    for(const pr of prs){
+      const hr=pr.head&&pr.head.ref||"";const br=pr.base&&pr.base.ref||"";
+      if(br!=="main")continue;
+      const a=AGENTS.find(x=>x.branch===hr);if(!a)continue;
+      const matches=(pr.title||"").startsWith(round+" ");
+      const cur={pr,matches};
+      const prev=byAgent[a.id];
+      if(!prev||(matches&&!prev.matches)||new Date(pr.created_at)>new Date(prev.pr.created_at))byAgent[a.id]=cur;
+    }
+    state.prs=byAgent;
+    saveState(state);
+    $("subtitle").textContent=`github.com/${REPO} · ${round} · ${Object.values(byAgent).filter(x=>x.matches).length}/${AGENTS.length} PRs`;
+    renderAgentList();
+    if(state.agent)renderAgent(state.agent);
+    else showSummary();
+  }catch(e){
+    $("subtitle").textContent="load error: "+e;
+  }
+}
+
+function renderAgentList(){
+  const el=$("agentList");el.innerHTML="";
+  AGENTS.forEach((a,idx)=>{
+    const info=state.prs[a.id];const complete=isComplete(a.id);const t=total(a.id);
+    const div=document.createElement("div");
+    div.className="agent-item"+(state.agent===a.id?" active":"")+(complete?" done":"");
+    div.innerHTML=`<div><div class="name">${idx+1}. ${esc(a.label)}</div><div class="branch">${esc(a.branch)}</div></div>
+      <div class="score ${complete?'done':''}">${complete?t.toFixed(0):"—"}</div>`;
+    div.onclick=()=>{state.agent=a.id;saveState(state);renderAgentList();renderAgent(a.id);};
+    el.appendChild(div);
+  });
+}
+
+async function renderAgent(id){
+  $("workEmpty").style.display="none";$("summary").style.display="none";$("work").style.display="block";
+  const a=AGENTS.find(x=>x.id===id);const info=state.prs[id];
+  if(!info){
+    $("tab-score").innerHTML=`<div class="empty">No PR found for ${esc(a.label)} on the current round. Mark as FORFEIT or skip.</div>`;
+    $("tab-diff").innerHTML=$("tab-evidence").innerHTML=$("tab-pr").innerHTML="";
+    return;
+  }
+  renderScore(id,a,info);
+  renderDiff(id,a,info);
+  renderEvidence(id,a,info);
+  renderPR(id,a,info);
+}
+
+function renderScore(id,a,info){
+  const s=state.scores[id]||{};
+  const t=total(id);
+  $("tab-score").innerHTML=`
+    <div class="total-bar"><div><div class="muted" style="font-size:12px">${esc(a.label)} · ${esc(a.branch)}</div><div class="big">${t.toFixed(1)} / 100</div></div>
+    <div><span class="chip ${isComplete(id)?'pass':'pending'}">${isComplete(id)?'COMPLETE':'PENDING'}</span></div></div>
+    ${CRITERIA.map((c,i)=>`
+      <div class="criterion" tabindex="0" data-crit="${c.id}">
+        <div class="head"><div class="label">${esc(c.label)}</div><div class="weight">${c.weight} pts · ${i+1}/5</div></div>
+        <div class="hint">${esc(c.hint)}</div>
+        <input type="range" min="0" max="100" step="5" value="${s[c.id]||0}" data-crit="${c.id}"/>
+        <div class="row"><span class="chip ${(s[c.id]>=70)?'pass':(s[c.id]===undefined?'pending':'fail')}" data-chip="${c.id}">${s[c.id]===undefined?'—':(s[c.id]>=70?'PASS':'FAIL')}</span>
+        <span class="value" data-val="${c.id}">${s[c.id]||0}%</span></div>
+      </div>`).join("")}
+    <div class="card"><h3>Notes (optional)</h3><textarea id="notes" rows="3" style="width:100%;background:var(--panel-2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px;font:inherit">${esc(s.notes||"")}</textarea></div>
+  `;
+  const persist=()=>{state.scores[id]=state.scores[id]||{};saveState(state);};
+  $("tab-score").querySelectorAll("input[type=range]").forEach(inp=>{
+    inp.oninput=()=>{
+      const k=inp.dataset.crit,v=Number(inp.value);
+      state.scores[id]=state.scores[id]||{};state.scores[id][k]=v;
+      $("tab-score").querySelector(`[data-val="${k}"]`).textContent=v+"%";
+      const chip=$("tab-score").querySelector(`[data-chip="${k}"]`);
+      chip.className="chip "+(v>=70?"pass":"fail");chip.textContent=v>=70?"PASS":"FAIL";
+      $("tab-score").querySelector(".big").textContent=total(id).toFixed(1)+" / 100";
+      persist();renderAgentList();
+    };
+  });
+  const notes=$("notes");if(notes)notes.oninput=()=>{state.scores[id]=state.scores[id]||{};state.scores[id].notes=notes.value;persist();};
+}
+
+function renderDiff(id,a,info){
+  const wrap=$("tab-diff");wrap.innerHTML="<div class='empty'>Loading diff…</div>";
+  const pr=info.pr;
+  fetch(`https://api.github.com/repos/${REPO}/pulls/${pr.number}`,{headers:{Accept:"application/vnd.github.diff"}})
+    .then(r=>r.ok?r.text():Promise.reject(r.status+" "+r.statusText))
+    .then(txt=>{
+      const lines=txt.split("\n").map(l=>{
+        let c="";if(l.startsWith("+")&&!l.startsWith("+++"))c="add";else if(l.startsWith("-")&&!l.startsWith("---"))c="del";
+        else if(l.startsWith("@@"))c="hunk";else if(l.startsWith("diff ")||l.startsWith("index ")||l.startsWith("---")||l.startsWith("+++"))c="meta";
+        return `<span class="${c}">${esc(l)}</span>`;
+      }).join("\n");
+      wrap.innerHTML=`<div class="hint-bar">PR #${pr.number} · ${pr.changed_files||"?"} files · +${pr.additions||"?"} −${pr.deletions||"?"} · <a href="${pr.html_url}" target="_blank" rel="noopener">open on GitHub ↗</a></div><div class="diff"><pre>${lines}</pre></div>`;
+    })
+    .catch(e=>wrap.innerHTML=`<div class="empty">Could not load diff: ${esc(String(e))}</div>`);
+}
+
+function renderEvidence(id,a,info){
+  const wrap=$("tab-evidence");
+  const files=["godot/data/atlas_entries.json","godot/data/asset_manifest.json","godot/data/connectivity.json","godot/agent/STATE.md"];
+  wrap.innerHTML=`<div class="hint-bar">Live file contents from <code>${esc(a.branch)}</code> — the actual deliverables behind the claims.</div>`+
+    files.map(f=>`<div class="card"><h3>${esc(f)}</h3><div class="evidence" id="ev-${f.replace(/[^a-z0-9]/gi,'_')}">loading…</div></div>`).join("");
+  for(const f of files){
+    const el=wrap.querySelector(`#ev-${f.replace(/[^a-z0-9]/gi,'_')}`);
+    fetch(rawUrl(a.branch,f)).then(r=>r.ok?r.text():Promise.reject(r.status)).then(t=>{
+      let pretty=t;
+      if(f.endsWith(".json")){try{pretty=JSON.stringify(JSON.parse(t),null,2);}catch{}}
+      el.textContent=pretty.length>4000?pretty.slice(0,4000)+"\n…(truncated)":pretty;
+    }).catch(e=>{el.textContent="(not found: "+e+")";});
+  }
+}
+
+function renderPR(id,a,info){
+  const pr=info.pr;const wrap=$("tab-pr");
+  const badges=info.matches?`<span class="chip pass">${esc(state.meta.round)} PR</span>`:`<span class="chip fail">other round</span>`;
+  const onTime=state.meta.deadline?new Date(pr.created_at).getTime()<=new Date(state.meta.deadline).getTime():null;
+  const timeChip=onTime===null?'<span class="chip pending">?</span>':onTime?'<span class="chip pass">on time</span>':'<span class="chip fail">late</span>';
+  wrap.innerHTML=`
+    <div class="card"><h3>Pull Request</h3>
+      <div><a href="${pr.html_url}" target="_blank" rel="noopener"><strong>#${pr.number} ${esc(pr.title)}</strong> ↗</a></div>
+      <div class="muted" style="margin-top:6px">opened ${esc(new Date(pr.created_at).toUTCString())} ${timeChip} ${badges}</div>
+      <div style="margin-top:10px;white-space:pre-wrap;background:var(--panel-2);border:1px solid var(--border);border-radius:8px;padding:10px;font-size:13px">${esc(pr.body||"(no body)")}</div>
+    </div>
+    <div class="card"><h3>STATE.md</h3><div class="evidence" id="st">loading…</div></div>
+  `;
+  fetch(rawUrl(a.branch,"godot/agent/STATE.md")).then(r=>r.ok?r.text():Promise.reject(r.status)).then(t=>{
+    $("st").textContent=t.length>3000?t.slice(0,3000)+"\n…(truncated)":t;
+  }).catch(e=>$("st").textContent="(not found: "+e+")");
+}
+
+function showSummary(){
+  $("work").style.display="none";$("workEmpty").style.display="none";
+  const sum=$("summary");sum.style.display="block";
+  const rows=AGENTS.map(a=>({a,t:total(a.id),complete:isComplete(a.id),pr:state.prs[a.id]})).filter(x=>x.pr);
+  rows.sort((x,y)=>y.t-x.t);
+  if(!rows.length){sum.innerHTML="<div class='empty'>No PRs found for this round yet.</div>";return;}
+  const winner=rows[0];
+  sum.innerHTML=`
+    <div class="winner-banner"><h2>Winner: ${esc(winner.a.label)}</h2><p>${winner.t.toFixed(1)} / 100 · ${esc(state.meta.round||"")}</p></div>
+    <div class="card"><h3>Leaderboard</h3>
+      <table class="leaderboard"><thead><tr><th>#</th><th>Agent</th><th>Total</th><th>Complete?</th><th>PR</th></tr></thead><tbody>
+      ${rows.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.a.label)}</td><td class="mono">${r.t.toFixed(1)}</td><td>${r.complete?'<span class="chip pass">yes</span>':'<span class="chip pending">no</span>'}</td><td><a href="${r.pr.pr.html_url}" target="_blank" rel="noopener">#${r.pr.pr.number}</a></td></tr>`).join("")}
+      </tbody></table>
+    </div>
+    <button class="primary" onclick="document.getElementById('exportBtn').click()">⇩ Export round JSON for SCOREBOARD.json</button>
+  `;
+}
+
+function exportRound(){
+  const round=state.meta.round||"R?";
+  const scores={};
+  for(const a of AGENTS){
+    const s=state.scores[a.id]||{};const complete=isComplete(a.id);const t=total(a.id);
+    if(!complete&&!state.prs[a.id])continue;
+    scores[a.id]={automated:null,penalties:0,final:Math.round(t),verdict:!state.prs[a.id]?"FORFEIT":"SCORED",breakdown:s};
+  }
+  const rows=AGENTS.filter(a=>state.prs[a.id]);
+  rows.sort((x,y)=>total(y.id)-total(x.id));
+  const winner=rows[0]?.id||null;
+  const out={
+    round,title:"(edit title)",deadline_utc:state.meta.deadline,winner,
+    scores,
+    prs:Object.fromEntries(AGENTS.filter(a=>state.prs[a.id]).map(a=>[a.id,{url:state.prs[a.id].pr.html_url,opened_utc:state.prs[a.id].pr.created_at,on_time:state.meta.deadline?new Date(state.prs[a.id].pr.created_at).getTime()<=new Date(state.meta.deadline).getTime():null}])),
+    recorded_utc:new Date().toISOString(),
+    recorded_by:"human-judge"
+  };
+  const blob=new Blob([JSON.stringify(out,null,2)],{type:"application/json"});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");a.href=url;a.download=`scoreboard-${round}.json`;a.click();
+  URL.revokeObjectURL(url);
+}
+
+// wire up
+$("reloadBtn").onclick=fetchAll;
+$("exportBtn").onclick=exportRound;
+$("clearBtn").onclick=()=>{if(confirm("Clear all scores for this repo?")){state.scores={};saveState(state);renderAgentList();if(state.agent)renderAgent(state.agent);}};
+document.querySelectorAll(".tab").forEach(t=>{
+  t.onclick=()=>{
+    document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));
+    document.querySelectorAll(".panel").forEach(x=>x.classList.remove("active"));
+    t.classList.add("active");
+    $("tab-"+t.dataset.tab).classList.add("active");
+  };
+});
+document.addEventListener("keydown",e=>{
+  if(e.target.matches("input,textarea"))return;
+  if(e.key>="1"&&e.key<="5"){
+    const a=AGENTS[Number(e.key)-1];if(a){state.agent=a.id;saveState(state);renderAgentList();renderAgent(a.id);}
+  }else if(e.key==="ArrowRight"||e.key==="ArrowLeft"){
+    const tabs=[...document.querySelectorAll(".tab")];const cur=tabs.findIndex(t=>t.classList.contains("active"));
+    const next=(cur+(e.key==="ArrowRight"?1:-1)+tabs.length)%tabs.length;tabs[next].click();
+  }else if(e.key==="Enter"){
+    const tabs=[...document.querySelectorAll(".tab")];const cur=tabs.findIndex(t=>t.classList.contains("active"));
+    tabs[(cur+1)%tabs.length].click();
+  }else if(e.key==="Escape"){state.agent=null;saveState(state);renderAgentList();showSummary();}
+});
+
+fetchAll();
+})();
+</script>
+</body></html>
