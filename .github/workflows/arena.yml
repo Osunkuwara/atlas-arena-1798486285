@@ -1,0 +1,19 @@
+name: arena
+on:
+  pull_request:
+    branches: [main]
+jobs:
+  score:
+    runs-on: ubuntu-latest
+    container: barichello/godot-ci:4.4.1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: apt-get update && apt-get install -y python3 git jq
+      - name: Deadline check
+        run: python3 judge/check_deadline.py | tee deadline.json
+      - name: Judge
+        run: git fetch origin main && python3 judge/judge.py | tee out.json
+      - name: Publish checks
+        run: jq -r ".checks[]" out.json
